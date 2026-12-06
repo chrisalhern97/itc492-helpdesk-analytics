@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Dashboard</title>
+</head>
+<body>
+<main>
+    <h1>Dashboard</h1>
+
+    <h2>Service levels</h2>
+    <dl>
+        <dt>SLA compliance (resolved tickets resolved within their target)</dt>
+        <dd th:text="${metrics.slaCompliancePercent() != null ? #numbers.formatDecimal(metrics.slaCompliancePercent(), 1, 1) + '%' : 'none'}"></dd>
+        <dt>Unresolved tickets past their target</dt>
+        <dd th:text="${metrics.unresolvedPastTarget()}"></dd>
+        <dt>Closed without being resolved (not included in averages or SLA)</dt>
+        <dd th:text="${metrics.closedWithoutResolution()}"></dd>
+        <dt>Average time to resolve, all priorities</dt>
+        <dd th:text="${metrics.averageHoursToResolve() != null ? #numbers.formatDecimal(metrics.averageHoursToResolve(), 1, 1) + ' hours' : 'none'}"></dd>
+    </dl>
+
+    <h2>Average time to resolve by priority</h2>
+    <table>
+        <thead>
+        <tr><th scope="col">Priority</th><th scope="col">SLA target</th><th scope="col">Average time to resolve</th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="entry : ${metrics.averageHoursToResolveByPriority()}">
+            <td th:text="${entry.key}"></td>
+            <td th:text="|${targets.get(entry.key).toHours()} hours|"></td>
+            <td th:text="${entry.value != null ? #numbers.formatDecimal(entry.value, 1, 1) + ' hours' : 'none'}"></td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h2>Tickets by status</h2>
+    <table>
+        <tr th:each="entry : ${metrics.byStatus()}"><th scope="row" th:text="${entry.key}"></th><td th:text="${entry.value}"></td></tr>
+    </table>
+
+    <h2>Tickets by priority</h2>
+    <table>
+        <tr th:each="entry : ${metrics.byPriority()}"><th scope="row" th:text="${entry.key}"></th><td th:text="${entry.value}"></td></tr>
+    </table>
+
+    <h2>Tickets by category</h2>
+    <table>
+        <tr th:each="entry : ${metrics.byCategory()}"><th scope="row" th:text="${entry.key}"></th><td th:text="${entry.value}"></td></tr>
+    </table>
+
+    <p><a th:href="@{/tickets}">All tickets</a></p>
+</main>
+</body>
+</html>
