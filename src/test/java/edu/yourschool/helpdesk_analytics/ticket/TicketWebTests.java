@@ -126,6 +126,15 @@ class TicketWebTests {
     }
 
     @Test
+    void dashboardLoadsWithNoTicketsAndIsLinkedFromList() throws Exception {
+        mvc.perform(get("/dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("SLA compliance")));
+        mvc.perform(get("/tickets"))
+                .andExpect(content().string(containsString("href=\"/dashboard\"")));
+    }
+
+    @Test
     void changingStatusRecordsHistoryOldestFirst() throws Exception {
         Ticket ticket = tickets.saveAndFlush(new Ticket("VPN drops", "Disconnects every hour.",
                 Ticket.Priority.MEDIUM, Ticket.Category.NETWORK));
