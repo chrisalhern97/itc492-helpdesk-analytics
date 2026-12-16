@@ -1,0 +1,35 @@
+\section{IT Service Management: Incidents and Problems}
+
+IT Service Management (ITSM) is the practice of running IT as a series of services delivered to users. The most widely adopted framework is ITIL (originally the IT Infrastructure Library), now published by AXELOS. ITIL separates two activities that are central to this project. An incident is an unplanned interruption to a service or a reduction in the quality of a service, for example a user being unable to connect to the VPN. A problem is the root cause of one or more incidents, for example the faulty update that caused all of the VPN incidents \cite{itil4}.
+
+Incident management and problem management are two ITIL processes whose combined purpose is to identify, record, isolate and correct the errors that disrupt service, and they are the processes that underpin incident ticketing systems \cite{itil4}. Incident management is about restoring service as quickly as possible, one incident at a time. Problem management is about looking across a number of incidents, identifying their root cause and then eliminating it. The motivation for this project lies in the gap between the two: help desks are set up to close incidents, but finding the problem behind them requires someone to notice the pattern.
+
+\section{Service Levels and Metrics}
+
+A service level agreement (SLA) defines the service that users can expect, including target times for resolving requests. Help desks typically use tiered targets, with shorter times for more urgent tickets. Two of the most common performance measures are SLA compliance (the percentage of tickets resolved within their target) and mean time to resolve (the average time from a ticket being opened to it being resolved). These measures show whether a help desk is meeting its commitments and whether it is improving over time \cite{iso20000}.
+
+\section{Representing Text: The Vector Space Model and TF-IDF}
+
+To compare tickets automatically, the text of each ticket must be converted into numbers. The vector space model represents a document as a vector with one dimension per word, where the value in each dimension is the weight of that word in the document \cite{manning2008}. The simplest weight is term frequency, the number of times the word occurs. The problem is that very common words such as ``the'' and ``work'' appear in almost every document and say very little about its topic.
+
+Inverse document frequency (IDF) addresses this by giving less weight to words that are common across many documents. It was first proposed by Karen Sp\"{a}rck Jones \cite{sparckjones1972}, and the combination of term frequency and IDF is the well-known TF-IDF weighting \cite{salton1988}. A word that is rare in general but common in a particular document receives a high weight, which makes TF-IDF well suited to identifying what makes a small group of tickets different from the rest.
+
+\section{Measuring Similarity: Cosine Similarity}
+
+Once tickets are represented as vectors, their similarity can be measured by the angle between them. Cosine similarity is the dot product of the two vectors divided by the product of their lengths, giving a score between 0 and 1, where 0 means no overlap and 1 means identical word weights \cite{manning2008}. Because it is divided by length, it measures the composition of the words rather than the amount of text, so a short ticket and a long ticket about the same issue can still score highly.
+
+\section{Grouping Similar Documents}
+
+The most common clustering algorithm is k-means, which divides all documents into a pre-specified number $k$ of clusters \cite{lloyd1982}. It has two drawbacks for this task. First, the number of clusters must be specified in advance, but the number of distinct problems is unknown. Second, every ticket is forced into a cluster, even though many tickets are unique. It also has no concept of time.
+
+An alternative is to treat tickets as nodes in a graph, connect pairs that satisfy a similarity condition, and treat each connected set of tickets as a group. These connected groups can be found efficiently using a union-find (disjoint-set) structure \cite{tarjan1975}. This approach does not require the number of groups to be chosen in advance, leaves unrelated tickets on their own, and can include additional conditions for linking, such as the same category or a time limit.
+
+\section{Related Work}
+
+Previous work has applied text analysis to help desk tickets. Chen \cite{chen2024} used natural language processing and clustering on incident tickets from a business unit of a pharmaceutical company to identify recurring issues affecting its software applications, presenting the results in a dashboard. The results were judged promising based on user feedback and visual inspection. Industry has pursued the same goal: a recent patent describes problem management as a manual process of correlating many tickets, often using spreadsheets, in which many problems go undetected, and proposes clustering incident reports so that each cluster represents the same problem \cite{singh2025patent}.
+
+This project differs from these works in two ways. First, it evaluates detection against a planted problem with a known answer, including decoy tickets, rather than relying on visual inspection. Second, it combines text similarity with time and category directly in the rule for linking tickets, instead of clustering text alone.
+
+\section{Synthetic Data for Evaluation}
+
+Real help desk tickets contain personal and business information, so they are rarely available for student projects. Synthetic data avoids this and offers a further advantage: because the generator decides which tickets belong to a planted problem, the correct answer is known exactly. This ground truth allows the detector to be measured with standard measures such as precision and recall, instead of judging the groups by eye \cite{manning2008}. The trade-off is that synthetic text is simpler than real text, which is discussed in Section~\ref{sec:threats}.
