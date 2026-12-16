@@ -1,0 +1,135 @@
+\section{Evaluation Setup}
+
+To evaluate the research question, whether the system can identify recurring problems without prior specification, data with known outcomes is required. For this evaluation, the synthetic dataset described in Section~\ref{sec:generator} was used. This dataset consists of 300 tickets over a 90-day period, containing one planted burst of 25 VPN-disconnect tickets within two weeks, as well as 10 ordinary VPN tickets distributed throughout the period as decoys.
+
+Before the AI agent was instructed to generate any code, a GitHub issue was created to define the criteria for success. Specifically, a flagged group must contain at least 20 of the 25 planted tickets and no more than 3 tickets that were not planted. Establishing these criteria in advance prevents adjustments after the results are seen. The detector's parameters (a similarity threshold of 0.3, a 14-day window, and a minimum of 5 tickets) were also fixed before the initial run and were not modified afterwards.
+
+\section{Detection Results}
+
+On its first run, the detector placed 22 of the 25 planted tickets into a single flagged group, and that group contained no unplanted tickets (Figure~\ref{fig:recurring}, Table~\ref{tbl:detection}). In information retrieval terms, this corresponds to a recall of 88\%, since 22 of the 25 planted tickets were found, and a precision of 100\% for that group, since every ticket in it was planted. This met the success criteria defined in the GitHub issue before the detector was built.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures/recurring-vpn.png}
+    \caption{The recurring-issues page, showing the group of 22 planted VPN tickets.}
+    \label{fig:recurring}
+\end{figure}
+
+\begin{table}[h]
+    \centering
+    \caption{Detection results on the demo data.}
+    \begin{tabular}{l r}
+        \hline
+        Measure & Result \\
+        \hline
+        Planted tickets in the dataset & 25 \\
+        Planted tickets in the matching group & 22 \\
+        Unplanted tickets in that group & 0 \\
+        Decoy VPN tickets in that group & 0 of 10 \\
+        Recall & 88\% \\
+        Precision (for that group) & 100\% \\
+        Other groups flagged & 12 \\
+        \hline
+    \end{tabular}
+    \label{tbl:detection}
+\end{table}
+
+None of the 10 ordinary VPN tickets joined the planted group. This indicates that the detector was not simply matching the word ``VPN.'' The decoy tickets contain that word, but they describe different requests, such as installing the VPN client or resetting a VPN password, and they are spread across the full 90-day period. As a result, they were not linked to the burst.
+
+The group also contained tickets that never mention the VPN. Ticket 141, titled ``Remote connection drops every few minutes,'' describes remote access dropping after a laptop restarted for updates, without using the word ``VPN'' in either its title or its description (Figure~\ref{fig:ticket141}). It joined the group because its description is identical to that of other planted tickets, such as ticket 139, whose title does mention the VPN. Under the union-find grouping, a ticket only needs to be linked to one member of a group in order to join it, so ticket 141 was connected to the burst through these tickets. This is the behavior the project aimed for: tickets that describe the same problem are grouped together even when some of them never use the problem's key word.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures/ticket-141.png}
+    \caption{Ticket 141, grouped with the planted burst although it never mentions the VPN.}
+    \label{fig:ticket141}
+\end{figure}
+
+The recurring-issues page listed the group's most common words as ``update, vpn, keeps, remote, drops.'' These words summarize the planted problem accurately, and the system identified them without being given any list of important words.
+
+Three planted tickets were not included in the group: tickets 165, 171 and 178 (Table~\ref{tbl:missed}). All three are network tickets created within 14 days of other planted tickets, so the only factor that excluded them was the similarity threshold. Their highest cosine similarity with any ticket in the group was 0.292 for ticket 165 and 0.286 for tickets 171 and 178, slightly below the threshold of 0.3.
+
+\begin{table}[h]
+    \centering
+    \caption{The three planted tickets that were not grouped.}
+    \begin{tabular}{r l l r}
+        \hline
+        Ticket & Priority & Title & Highest similarity \\
+        \hline
+        165 & High & VPN drops after update & 0.292 \\
+        171 & Medium & vpn disconnects randomly & 0.286 \\
+        178 & Medium & vpn disconnects randomly & 0.286 \\
+        \hline
+    \end{tabular}
+    \label{tbl:missed}
+\end{table}
+
+All three tickets share the same description: ``When I connect from home I get kicked off within half an hour. Colleagues say the same since the update.'' This sentence describes the same problem as the rest of the burst, but largely in different words. Words such as ``kicked'' and ``home'' appear in no other ticket in the group, and because the detector compares words exactly, ``connect'' does not match ``reconnect.'' Their similarity to the group came mainly from title words such as ``vpn,'' ``drops,'' ``disconnects'' and ``update.'' The unshared words in the description also reduced the score, because cosine similarity is divided by the overall length of each ticket's word vector. Tickets 171 and 178 have identical text and therefore link to each other, but even together with ticket 165 they would form a group of at most three tickets, below the minimum of five required for flagging.
+
+This result illustrates both the main strength and the main weakness of the approach. The detector groups differently worded tickets effectively when they share a few heavily weighted words, but it can miss a ticket that describes the same problem in mostly different vocabulary. Lowering the threshold slightly would have included these three tickets. However, the threshold was not changed after the results were seen, because tuning it to fit this single dataset would reduce the trustworthiness of the evaluation.
+
+\section{False Alarms: Steady Repeats}
+
+Besides the planted burst, the detector also flagged 12 other groups. All of them consist of ordinary requests that the demo data repeats throughout the 90 days, such as Teams microphone problems or jammed printers. They were flagged because each everyday template appears about 11 times over 90 days, so consecutive copies are usually less than 14 days apart and have very similar wording. Because the 14-day limit applies to each linked pair of tickets rather than to the whole group, these copies chain together into one long group.
+
+Table~\ref{tbl:burst-vs-steady} compares the planted group with the largest of these groups. The planted VPN group contains 22 tickets created within about two weeks, while the Teams microphone group contains 19 tickets spread over about three months. Both groups pass the flagging rule, but they describe different situations: the first is a sudden burst that suggests a new problem, such as a faulty update, while the second is a steady stream of a common request.
+
+\begin{table}[h]
+    \centering
+    \caption{The planted burst compared with a steady repeat.}
+    \begin{tabular}{l r l}
+        \hline
+        Group & Tickets & Time span \\
+        \hline
+        VPN disconnects (planted) & 22 & About 2 weeks \\
+        Teams microphone (ordinary) & 19 & About 3 months \\
+        \hline
+    \end{tabular}
+    \label{tbl:burst-vs-steady}
+\end{table}
+
+Measured at the level of groups, only 1 of the 13 flagged groups corresponds to the planted problem. Whether the other 12 count as errors depends on the help desk's goal. A request that keeps coming back is itself a kind of recurring issue and may still deserve attention, for example through better documentation or a self-service fix. However, the current detector cannot tell the two kinds apart, so a help desk using it would have to separate them by looking at each group's date range. Distinguishing sudden bursts from steady repeats is recorded as an open GitHub issue and discussed in Chapter~5.
+
+\section{Service Metrics Results}
+
+The dashboard (Figure~\ref{fig:dashboard}) showed that only 18.2\% of resolved tickets met their SLA target. The average time to resolve was 47.6 hours, and 13 open or in-progress tickets were already past their target. As Table~\ref{tbl:sla-results} shows, every priority level took longer on average than its target, from critical tickets at 6.6 hours against a 4-hour target to low-priority tickets at 91.6 hours against a 72-hour target.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.75\linewidth]{figures/dashboard.png}
+    \caption{The service metrics dashboard on the demo data.}
+    \label{fig:dashboard}
+\end{figure}
+
+\begin{table}[h]
+    \centering
+    \caption{Average time to resolve compared with each priority's SLA target.}
+    \begin{tabular}{l r r}
+        \hline
+        Priority & SLA target & Average time to resolve \\
+        \hline
+        Critical & 4 h & 6.6 h \\
+        High & 8 h & 18.1 h \\
+        Medium & 24 h & 43.2 h \\
+        Low & 72 h & 91.6 h \\
+        \hline
+    \end{tabular}
+    \label{tbl:sla-results}
+\end{table}
+
+These low figures come from the demo data, not from an error in the calculations. The generator's resolution times were written before the SLA targets were chosen and do not use them. To check the calculations themselves, a separate unit test uses a small set of tickets with known dates and confirms that the counts, average and SLA percentage come out as expected. The counts by status, priority and category were also checked by hand, and each totals 300.
+
+Although the result reflects the data rather than a real help desk, it shows the dashboard working as intended: a manager would immediately see that tickets at every priority level are missing their targets.
+
+\section{Threats to Validity}\label{sec:threats}
+
+Several factors limit how far these results can be generalized:
+
+\begin{itemize}
+    \item \textbf{Synthetic text.} The tickets come from a fixed set of templates. The 25 planted tickets use only 8 titles and 6 descriptions, so many of them share whole phrases. Real tickets would be messier, with typos, abbreviations and varied writing, so detection on real data would likely be harder.
+    \item \textbf{One dataset and one seed.} The evaluation used a single generated dataset. Different seeds, or a planted problem in another category, might give different results.
+    \item \textbf{Fixed parameters.} The threshold of 0.3, the 14-day window and the minimum of 5 tickets were reasonable choices made in advance, but no other values were tested, so it is unknown how sensitive the results are to them.
+    \item \textbf{No stemming.} Words are compared exactly, so forms such as ``connect'' and ``reconnect'' do not match.
+    \item \textbf{Scale.} The detector compares every ticket with every other ticket, which is fast for 300 tickets but grows with the square of the number of tickets. A large help desk would need a more efficient approach.
+    \item \textbf{Text handling.} Words are split on plain letters and digits only, so accented characters break words apart. This does not affect the English demo data but could matter for real tickets in other languages.
+\end{itemize}

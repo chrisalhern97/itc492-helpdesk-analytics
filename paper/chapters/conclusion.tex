@@ -1,0 +1,20 @@
+\section{Future Work}
+
+\begin{itemize}
+    \item Distinguish sudden bursts from steady repeats by comparing each group's busiest two weeks with its typical rate, so that new problems stand out from routine requests (already an open GitHub issue).
+    \item Improve text matching with stemming, which would allow words such as ``connect'' and ``reconnect'' to match. This may have recovered the three missed tickets.
+    \item Evaluate other parameter values and more varied datasets, including planted problems in other categories and different random seeds.
+    \item Use real or more realistic data, with appropriate permission and with personal information removed.
+    \item Allow technicians to turn a flagged group into a problem record linked to its tickets, as proposed at the start of the project.
+    \item Improve scalability by avoiding comparisons between every pair of tickets, for example by comparing only tickets within the same category and time window.
+    \item Deploy the system publicly on Oracle Cloud, as required by the course.
+    \item Improve the user interface with a clearer, more visually appealing design for technicians, making navigation easier and encouraging regular use.
+\end{itemize}
+
+\section{Ethical Considerations}
+
+The project used only synthetic data, so no real user's personal information was stored or analyzed. Real help desk tickets often contain names, contact details and descriptions of people's work, so a real deployment would need to restrict who can view tickets and remove personal information before any analysis. AI coding agents wrote most of the code for this project. This was disclosed throughout: every agent task was recorded in an agent log, and every commit lists what I personally checked.
+
+\section{Conclusion}
+
+This project set out to answer whether a help desk system can find a recurring problem without being told what to look for. On synthetic data with a planted problem, the answer was largely yes: the detector found 22 of the 25 planted tickets in a single group, with no unrelated tickets and none of the decoys, using parameters fixed before testing. It grouped tickets that described the problem in different words, although three tickets whose wording overlapped too little were missed. It also flagged steady, everyday requests, which shows that finding recurring issues is only the first step; the next is telling a sudden new problem apart from a routine one. Together with the service metrics dashboard, the system demonstrates how a small amount of text analysis can help a help desk move from closing tickets one at a time toward finding the problems behind them.

@@ -43,3 +43,18 @@ HELP.md
 Thumbs.db
 munger.py
 *_final_bundle.txt
+
+# LaTeX build output
+*.aux
+*.bbl
+*.blg
+*.bcf
+*.run.xml
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+paper/main.pdf

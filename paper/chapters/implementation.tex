@@ -1,0 +1,154 @@
+\section{Architecture Overview}
+
+The system is a single Spring Boot web application that stores help desk tickets, measures how well they are handled, and looks for groups of similar tickets that may share a cause. Because the project is small and runs on one machine, one application is enough: there is no separate front end, database server or analytics service to install.
+
+The application is organized into four layers, shown in Figure~\ref{fig:architecture}. The presentation layer is made of Thymeleaf templates that the server turns into HTML pages: the ticket list, the ticket detail page, the new-ticket form, the dashboard and the recurring-issues page. The controller layer receives each web request and decides which page to show; it consists of \texttt{TicketController}, \texttt{DashboardController} and \texttt{RecurringIssueController}. The analytics layer holds the main logic in two plain Java classes: \texttt{TicketMetrics}, which calculates the service figures, and \texttt{RecurringIssueDetector}, which groups similar tickets. The data access layer uses Spring Data JPA repositories to save and load tickets and their status history in an H2 database.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=\linewidth]{figures/architecture.png}
+    \caption{The four layers of the application.}
+    \label{fig:architecture}
+\end{figure}
+
+I built the system with Java 21 and Spring Boot 4.1.1. Java was the language I knew best, and Spring Boot sets up the web server, the database connection and the page templates with very little configuration, which let me spend my time on the analytics rather than setup. H2 runs inside the application and needs no installation, which makes the project easy to run and demonstrate. I originally planned to use the Weka machine-learning library for clustering, but I chose to write the text analysis myself in plain Java. This avoided a large dependency and kept every step of the detection explainable line by line.
+
+As an example of how the layers work together, when a user opens the recurring-issues page, \texttt{RecurringIssueController} loads all tickets through the repository and passes them to \texttt{RecurringIssueDetector}. The detector returns the flagged groups, and the controller hands them to the Thymeleaf template, which displays each group with its size, dates, most common words and links to its tickets.
+
+\section{Data Model}
+
+The core component of the ticket system is the \texttt{Ticket} class, implemented as a JPA entity mapped to a single database table. Each ticket is assigned an automatically generated identifier, a title of up to 200 characters, a description of up to 5,000 characters, a priority level (low, medium, high, or critical), a category (hardware, software, network, account, or other), and a status (open, in progress, resolved, or closed). The ticket also records two timestamps: the creation time and the time it was first resolved. The creation time is set automatically upon saving the ticket and cannot be modified, preventing users from backdating entries.
+
+Every status change is stored as a separate \texttt{TicketStatusHistory} record holding the old status, the new status and the time of the change (Figure~\ref{fig:ticket-detail}). Each history record belongs to exactly one ticket through a many-to-one relationship, so in the database it is simply a column pointing to the ticket's identifier. The ticket and its new history record are saved in one transaction, so either both are saved or neither is.
+
+Two rules govern status changes. First, choosing the status a ticket already has does nothing, so the history never contains meaningless rows such as ``open to open.'' Second, the resolved time is recorded only the first time a ticket becomes resolved, so reopening and resolving it again does not overwrite when it was originally fixed. Any status may follow any other, including reopening a closed ticket.
+
+New tickets are created through a web form. The server checks that the title and description are not empty and within their length limits, and that a priority and category were chosen. If not, the form is shown again with the user's text kept and an error message. After a successful submission, the browser is redirected to the ticket list, which prevents a page refresh from submitting the same ticket twice.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures/ticket-detail.png}
+    \caption{A ticket's detail page, showing its status history and resolved time.}
+    \label{fig:ticket-detail}
+\end{figure}
+
+\section{Synthetic Data Generator}\label{sec:generator}
+
+Real help desk tickets normally contain private information, so I built a generator that creates realistic-looking tickets. The generator runs only when the application is started with the setting \texttt{helpdesk.demo-data=true}; otherwise, normal runs and the automated tests start with an empty database.
+
+The generator creates 300 tickets spread over the 90 days before the application starts, with a mix of priority levels, categories and statuses (Table~\ref{tbl:demo-data}). Each ticket starts as \texttt{OPEN} and, depending on its final status, moves through a realistic sequence of status changes (\texttt{IN\_PROGRESS}, \texttt{RESOLVED}, then \texttt{CLOSED}), with times based on its creation time, which gives a believable status history and resolution times. The everyday tickets are built from 23 templates of common requests, such as a jammed printer or a lost internet connection.
+
+Hidden in the data is one planted recurring problem: 25 network tickets about the VPN disconnecting after an update, all created within the same two-week period and worded differently. Some do not mention the VPN at all and describe ``remote access'' dropping instead. To make the test harder, I also added 10 ordinary VPN tickets, such as installing the VPN client or resetting a VPN password, placed one in each 9-day block across the whole 90 days. Because of these decoys, simply searching for the word ``VPN'' does not find the planted burst.
+
+The generator uses a fixed random seed (492), so it produces the same tickets every time. Dates are calculated relative to the day the application starts, so the data always covers ``the last 90 days.'' Importantly, the database has no column marking which tickets were planted. The generator returns the list of planted tickets only to the test, so the detector cannot find the answer by reading it from the database.
+
+\begin{table}[h]
+    \centering
+    \caption{Makeup of the synthetic demo data.}
+    \begin{tabular}{l r l}
+        \hline
+        Ticket type & Count & Built from \\
+        \hline
+        Everyday requests & 265 & 23 templates \\
+        Ordinary VPN tickets (decoys) & 10 & 5 templates \\
+        Planted VPN burst & 25 & 8 titles, 6 descriptions \\
+        \hline
+        Total & 300 & Over 90 days, seed 492 \\
+        \hline
+    \end{tabular}
+    \label{tbl:demo-data}
+\end{table}
+
+\section{Service Metrics}
+
+The dashboard uses the \texttt{TicketMetrics} class, which addresses the project's secondary objective of measuring help desk performance. This class counts tickets by status, priority, and category, and calculates three key service metrics.
+
+The average resolution time is the mean duration from ticket creation to resolution, calculated both overall and for each priority level. SLA compliance is the percentage of resolved tickets that were resolved within the target time for their priority. Unresolved tickets past their target are open or in-progress tickets that are already older than their priority's target resolution time.
+
+Tiered targets were selected so that more urgent tickets have shorter deadlines (Table~\ref{tbl:sla-targets}). These targets represent typical values, and real organizations can configure their own. The targets are kept in one place in the code so they are easy to change.
+
+One design decision concerned tickets that are closed without ever being marked resolved. These tickets have no resolution time, so including them would mean guessing one. Instead, I left them out of the average and the SLA figure and showed separately how many were left out, so that no ticket disappears without a trace.
+
+\begin{table}[h]
+    \centering
+    \caption{SLA targets by priority.}
+    \begin{tabular}{l r}
+        \hline
+        Priority & Target time to resolve \\
+        \hline
+        Critical & 4 hours \\
+        High & 8 hours \\
+        Medium & 24 hours \\
+        Low & 72 hours \\
+        \hline
+    \end{tabular}
+    \label{tbl:sla-targets}
+\end{table}
+
+\section{Recurring-Issue Detection}
+
+The detector, \texttt{RecurringIssueDetector}, receives a list of tickets and returns groups of similar tickets that may share a cause. It never reads the database itself, which makes it easy to test with a set of known data.
+
+\subsection{TF-IDF Weighting}
+
+Each ticket's title and description are combined, converted to lowercase and split into words. Words shorter than three characters, such as ``is'' and ``to'', are ignored. There is no list of common words to remove: words such as ``the'' are kept and simply receive a low weight. Each word then gets a TF-IDF weight. The term frequency (TF) is how often the word appears in the ticket. The inverse document frequency (IDF) measures how rare the word is across all tickets:
+
+\begin{equation}
+\mathrm{idf}(w) = \ln \frac{N}{\mathrm{df}(w)}
+\qquad
+\mathrm{weight}(w, t) = \mathrm{tf}(w, t) \times \mathrm{idf}(w)
+\end{equation}
+
+where $N$ is the number of tickets and $\mathrm{df}(w)$ is the number of tickets containing the word. A word that appears in almost every ticket, like ``work,'' gets a weight near zero, while a word that is rare overall but shared by a few tickets, like ``disconnects,'' gets a high weight. This means I never had to choose which words matter; the data decides.
+
+\subsection{Cosine Similarity}
+
+Two tickets are compared with cosine similarity, which treats each ticket as a list of word weights and measures how much they overlap:
+
+\begin{equation}
+\cos(a, b) = \frac{\sum_{w} a_w \, b_w}{\sqrt{\sum_{w} a_w^2}\,\sqrt{\sum_{w} b_w^2}}
+\end{equation}
+
+The result is between 0 (no words in common) and 1 (identical wording).
+
+\subsection{Linking and Grouping}
+
+Two tickets are linked if they belong to the same category, were created within 14 days of each other, and have a cosine similarity of at least 0.3. The less computationally intensive checks (category and dates) are performed first, so similarity is calculated only when necessary.
+
+Linked tickets are grouped using a union-find structure: if ticket A is linked to B and B is linked to C, all three are placed in the same group, even if A and C share few words. This chaining effect allows tickets that do not explicitly mention the VPN to join the VPN group through intermediate similarities. However, this approach can also result in a steadily arriving request forming a single extended group over several months, as each ticket only needs to be within 14 days of the next.
+
+\subsection{Flagging}
+
+A group is flagged as a likely recurring issue if at least five of its tickets fall within a 14-day window, identified using a sliding window over the group's sorted creation dates. For each flagged group, the interface displays the number of tickets, category, date range, the five words with the highest combined TF-IDF weight, and links to each ticket. Groups are listed in descending order of size.
+
+\subsection{Parameter Choices}
+
+Table~\ref{tbl:parameters} lists the three parameters and the reason for each. All three were fixed before the evaluation was run and were not adjusted afterwards.
+
+\begin{table}[h]
+    \centering
+    \caption{Detector parameters, fixed before the evaluation.}
+    \begin{tabular}{l l p{7.5cm}}
+        \hline
+        Parameter & Value & Reason \\
+        \hline
+        Similarity threshold & 0.3 & High enough that linked tickets share key words, without requiring near-identical wording \\
+        Time window & 14 days & A typical period in which a problem caused by one change appears and is noticed \\
+        Minimum group size & 5 tickets & Enough tickets to suggest a pattern rather than a coincidence \\
+        \hline
+    \end{tabular}
+    \label{tbl:parameters}
+\end{table}
+
+\section{Development Process}
+
+The system was developed using AI coding agents, primarily Claude Code in VS Code, with OpenAI's Codex generating the initial version of the ticket feature. To ensure reviewability, each feature followed a consistent development cycle. The process began with a GitHub issue outlining the context, problem, definition of ``done,'' and out-of-scope items. Development occurred on a separate branch named after the issue. A test describing the feature was written first and demonstrated to fail before the agent generated the code. The application was then run, all changes were reviewed, and clarifications were sought as needed. Finally, the branch was merged into the main branch with a merge commit, preserving the feature's development history.
+
+Each commit message concludes with a ``Checked:'' section detailing the items personally verified, such as a test failing before the feature existed or observations made while running the application (Figure~\ref{fig:commit}). Standing rules in the \texttt{AGENTS.md} file instruct the agent never to commit directly to the main branch and never to write the Checked lines itself. Every task performed by an agent is recorded in \texttt{AGENT-LOG.md}, including the date, issue, actions taken by the agent, and items verified. In total, five feature issues were completed, supported by 12 automated tests.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=\linewidth]{figures/commit-checked.png}
+    \caption{A commit message with the Checked section listing what was personally verified.}
+    \label{fig:commit}
+\end{figure}

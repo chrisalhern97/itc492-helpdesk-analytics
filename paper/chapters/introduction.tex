@@ -1,0 +1,26 @@
+\section{Motivation}
+
+Most organizations have a help desk which deals with IT issues one ticket at a time. If a single cause (say a bad software update) generates a number of tickets for the same root cause, each of those tickets can be resolved and closed individually without the actual root cause ever being identified. The tickets come from many different people in different departments, are described in all sorts of different ways, and are dealt with by different technicians. In that scenario it is very easy to miss the root cause. The same problem will then keep coming back and the help desk backlog will keep growing.
+
+\section{Research Question}
+
+This project looks at whether a help desk system can pick up on recurring issues in its tickets without having to pre-specify what the issue is. The other objective is to measure the help desk's performance in terms of SLA compliance and resolution times, so that it is possible to work out whether tickets are actually being dealt with effectively.
+
+\section{Approach}
+
+A Java web app was built on Spring Boot to store tickets with their priority, category and full status history. It has a service metrics dashboard and a recurring issue detector. The detector assigns TF-IDF weights to the words in every ticket, compares tickets using cosine similarity, links similar tickets of the same category which have been created within 14 days of each other, and flags a group of 5 or more as a likely recurring issue. For the evaluation, I created 300 synthetic tickets, including a planted burst of 25 related tickets and 10 decoys. From there, I knew the correct answer in advance.
+
+\section{Contributions}
+
+The project contributes:
+
+\begin{enumerate}
+    \item A working help desk application with a service metrics dashboard.
+    \item A recurring-issue detector that combines text similarity with time and category, without needing the number of groups in advance.
+    \item An evaluation method based on planted problems and decoys, which gives a quantifiable answer to how well the detector is working.
+    \item A documented development process using AI coding agents, in which every change was tested and personally checked.
+\end{enumerate}
+
+\section{Organization of This Report}
+
+Chapter 2 is the background chapter, covering IT service management, service metrics and the text analysis techniques used. Chapter 3 covers the system architecture and implementation. Chapter 4 presents the evaluation and its results. Chapter 5 covers future work and the conclusion.
