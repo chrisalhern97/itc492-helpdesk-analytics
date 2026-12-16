@@ -21,23 +21,30 @@ A lightweight help desk ticketing system paired with an analytics layer. The tic
 side records support requests and their history. The analytics side measures how well
 requests are being handled (for example, how many meet their time targets) and
 automatically groups similar tickets by their descriptions to flag likely recurring
-problems. The system is tested on realistic synthetic data with deliberately planted
-root causes, to check whether the analysis can find them on its own.
+problems. The system is tested on realistic synthetic data with a deliberately planted
+recurring problem, to check whether the analysis can find it on its own.
 
 ## Scope
 
-**In scope:**
-- [ ] Basic ticket handling: create, categorize, prioritize, assign, resolve/close
-- [ ] Simple change history recording every ticket status change and when it happened
-- [ ] SLA compliance calculated from fixed response/resolution targets per priority
-- [ ] Service metrics dashboard: SLA compliance, mean time to resolve (MTTR),
-      ticket aging, volume trends
-- [ ] Recurring-issue detection by clustering similar ticket descriptions
+**In scope** (checked items are built; unchecked items are planned but not yet built):
+- [x] Basic ticket handling: create, categorize, prioritize, and change status
+      (OPEN, IN_PROGRESS, RESOLVED, CLOSED). Assigning tickets is planned, not yet built.
+- [x] Simple change history recording every ticket status change and when it happened
+- [x] SLA compliance calculated from fixed resolution targets per priority.
+      Response targets are planned, not yet built.
+- [x] Service metrics dashboard: SLA compliance, mean time to resolve (MTTR) overall
+      and per priority, unresolved tickets past their target, and ticket counts by
+      status, priority and category. Ticket aging and volume trends are planned, not
+      yet built.
+- [x] Recurring-issue detection by clustering similar ticket descriptions
 - [ ] Problem records that link multiple related tickets to one underlying cause
-- [ ] Synthetic data generator with documented methodology and planted root causes
-- [ ] Evaluation: does the analysis surface the planted causes without being told?
+      (planned, not yet built)
+- [x] Synthetic data generator with documented methodology and a planted root cause
+- [x] Evaluation: does the analysis surface the planted cause without being told?
+      (see the evaluation chapter of the paper)
 - [ ] Public deployment to an Oracle Cloud free-tier VPS, reachable at a public URL
-      (course requirement: the app must be publicly hosted before term end)
+      (course requirement: the app must be publicly hosted before term end; planned,
+      not yet implemented, see Deployment)
 
 **Out of scope:**
 - User accounts, logins, and role-based access (requester / technician / manager).
@@ -47,8 +54,8 @@ root causes, to check whether the analysis can find them on its own.
 - Asset / configuration item (CI) records
 - First-contact resolution metric
 - Email intake, notifications, file attachments, and a customer-facing portal
-- Use with real users or real ticket data. The deployed instance runs on
-  synthetic data only.
+- Use with real users or real ticket data. The planned deployed instance would run
+  on synthetic data only.
 
 *These are candidates for future work, not part of this semester's deliverable.*
 
@@ -58,9 +65,9 @@ root causes, to check whether the analysis can find them on its own.
 |---|----------------------------------------------------------------------------------------------------------------------------|---|
 | Frontend | Thymeleaf templates (current); Bootstrap (planned, not yet used; the pages are currently unstyled)                         | Integrates directly with Spring Boot; Bootstrap gives a clean look without hand-written CSS |
 | Backend | Java 21 + Spring Boot 4                                                                                                    | Primary language; Spring Boot's built-in CRUD scaffolding keeps the ticketing half deliberately small |
-| Database | H2, in memory (current); PostgreSQL for the deployed app (planned, not yet implemented)                                    | H2 needs no setup locally; PostgreSQL is the durable choice on the server. Spring Data JPA makes the switch a configuration change |
+| Database | H2, in memory (current); PostgreSQL for the deployed app (planned, not yet implemented)                                    | H2 needs no setup locally; PostgreSQL is the durable choice on the server. The code uses only Spring Data JPA, so the switch should need the PostgreSQL driver dependency and connection settings rather than code changes |
 | Hosting / Deploy | Oracle Cloud Free Tier VPS (Ubuntu), app run as a systemd service (planned, not yet implemented; the app currently runs locally only) | Course requires public hosting before term end; Oracle's always-free tier covers it at no cost |
-| Analytics / Reporting | SQL aggregate queries (service metrics), TF-IDF word weights + cosine similarity in plain Java (recurring-issue grouping), Chart.js for dashboard charts (planned, not yet used; the dashboard currently shows tables) | SQL handles MTTR / SLA / aging / volume directly; TF-IDF and cosine similarity are standard, citable text-mining techniques that need no extra library and can group by wording, category and time together without choosing a number of clusters in advance |
+| Analytics / Reporting | Plain Java over all tickets loaded with `findAll()` (service metrics, computed in `TicketMetrics`), TF-IDF word weights + cosine similarity in plain Java (recurring-issue grouping), Chart.js for dashboard charts (planned, not yet used; the dashboard currently shows tables) | Counts, average resolve times and SLA figures are computed in Java from the loaded tickets, with no custom SQL queries, which is enough for the few hundred demo tickets and is covered by a unit test; TF-IDF and cosine similarity are standard, citable text-mining techniques that need no extra library and can group by wording, category and time together without choosing a number of clusters in advance |
 
 ## Repository Layout
 
@@ -136,22 +143,25 @@ You can also add `helpdesk.demo-data=true` to `src/main/resources/application.pr
 
 **What gets generated** (`DemoDataGenerator` in the `ticket` package):
 
-- 300 tickets created during working hours over the 90 days before the app started,
-  with a mix of priorities, categories and statuses.
-- Each ticket moves through OPEN → IN_PROGRESS → RESOLVED → CLOSED at realistic
-  times, with a status history row for every change. Higher priorities are resolved
-  faster. Recent tickets are often still OPEN or IN_PROGRESS.
+- 300 tickets created between 08:00 and 18:00 UTC (weekends included) over the 90
+  days before the app started, with a mix of priorities, categories and statuses.
+- Tickets move through OPEN → IN_PROGRESS → RESOLVED → CLOSED at realistic times,
+  with a status history row for every change. About 5% are never picked up and stay
+  OPEN, and about 20% of resolved tickets are never closed. Higher priorities are
+  resolved faster. Recent tickets are often still OPEN or IN_PROGRESS.
 - The generator uses a fixed random seed (492), so the tickets, their wording and
-  their timing are the same every run. Dates are relative to the moment the app
-  starts, so the calendar dates move with the day you run it.
+  their timing are the same every run. Creation times are relative to the start of
+  the current day (UTC), so the calendar dates move with the day you run it. Which
+  status each ticket has reached depends on the exact time the app starts, so the
+  status counts and dashboard figures can differ slightly from run to run.
 
 **Planted recurring problem:** 25 of the tickets report VPN / remote-access
 disconnects after a software update. They are all in category NETWORK, worded in
 several different ways (not all of them use the word "VPN"), and all created within
 the same two weeks, 32 to 45 days before startup. Ten ordinary VPN tickets (installs,
-password resets, access requests) are spread across the full 90 days, so the planted
-problem cannot be found just by searching for "VPN". Nothing in the database marks
-which tickets were planted.
+password resets, access requests, certificate and travel questions) are spread across
+the full 90 days, so the planted problem cannot be found just by searching for "VPN".
+Nothing in the database marks which tickets were planted.
 
 The demo data is loaded on every start. That is fine with H2, which starts empty;
 against a persistent database such as PostgreSQL it would add another 300 tickets
@@ -177,9 +187,13 @@ up.
 
 ## Status
 
-Current: Scope narrowed to a lightweight ticketing core plus service and
-problem-management analytics; public deployment added to scope per course
-requirement; proposal in progress.
+Current: The ticketing core (creating tickets, changing their status, status
+history), the service metrics dashboard, recurring-issue detection and the
+synthetic data generator are built, with 12 automated tests. The final paper is
+written (LaTeX source and compiled PDF in `paper/`), and the first and final
+presentation slides are in `presentations/`. Planned but not yet built: ticket
+assignment, problem records, response-time targets, ticket aging and volume
+trends, Bootstrap styling, Chart.js charts, PostgreSQL, and the public deployment.
 
 ## A Note on Data
 
