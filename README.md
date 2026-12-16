@@ -56,11 +56,11 @@ root causes, to check whether the analysis can find them on its own.
 
 | Layer | Choice                                                                                                                     | Why |
 |---|----------------------------------------------------------------------------------------------------------------------------|---|
-| Frontend | Thymeleaf templates + Bootstrap                                                                                            | Integrates directly with Spring Boot; Bootstrap gives a clean look without hand-written CSS |
+| Frontend | Thymeleaf templates (current); Bootstrap (planned, not yet used; the pages are currently unstyled)                         | Integrates directly with Spring Boot; Bootstrap gives a clean look without hand-written CSS |
 | Backend | Java 21 + Spring Boot 4                                                                                                    | Primary language; Spring Boot's built-in CRUD scaffolding keeps the ticketing half deliberately small |
 | Database | H2, in memory (current); PostgreSQL for the deployed app (planned, not yet implemented)                                    | H2 needs no setup locally; PostgreSQL is the durable choice on the server. Spring Data JPA makes the switch a configuration change |
 | Hosting / Deploy | Oracle Cloud Free Tier VPS (Ubuntu), app run as a systemd service (planned, not yet implemented; the app currently runs locally only) | Course requires public hosting before term end; Oracle's always-free tier covers it at no cost |
-| Analytics / Reporting | SQL aggregate queries (service metrics), TF-IDF word weights + cosine similarity in plain Java (recurring-issue grouping), Chart.js (dashboard charts) | SQL handles MTTR / SLA / aging / volume directly; TF-IDF and cosine similarity are standard, citable text-mining techniques that need no extra library and can group by wording, category and time together without choosing a number of clusters in advance |
+| Analytics / Reporting | SQL aggregate queries (service metrics), TF-IDF word weights + cosine similarity in plain Java (recurring-issue grouping), Chart.js for dashboard charts (planned, not yet used; the dashboard currently shows tables) | SQL handles MTTR / SLA / aging / volume directly; TF-IDF and cosine similarity are standard, citable text-mining techniques that need no extra library and can group by wording, category and time together without choosing a number of clusters in advance |
 
 ## Repository Layout
 
