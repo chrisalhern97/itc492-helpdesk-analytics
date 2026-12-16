@@ -58,28 +58,68 @@ root causes, to check whether the analysis can find them on its own.
 |---|----------------------------------------------------------------------------------------------------------------------------|---|
 | Frontend | Thymeleaf templates + Bootstrap                                                                                            | Integrates directly with Spring Boot; Bootstrap gives a clean look without hand-written CSS |
 | Backend | Java 21 + Spring Boot 4                                                                                                    | Primary language; Spring Boot's built-in CRUD scaffolding keeps the ticketing half deliberately small |
-| Database | H2 (local development), PostgreSQL (deployed)                                                                              | H2 needs no setup locally; PostgreSQL is the durable choice on the server. Spring Data JPA makes the switch a configuration change |
-| Hosting / Deploy | Oracle Cloud Free Tier VPS (Ubuntu), app run as a systemd service                                                          | Course requires public hosting before term end; Oracle's always-free tier covers it at no cost |
+| Database | H2, in memory (current); PostgreSQL for the deployed app (planned, not yet implemented)                                    | H2 needs no setup locally; PostgreSQL is the durable choice on the server. Spring Data JPA makes the switch a configuration change |
+| Hosting / Deploy | Oracle Cloud Free Tier VPS (Ubuntu), app run as a systemd service (planned, not yet implemented; the app currently runs locally only) | Course requires public hosting before term end; Oracle's always-free tier covers it at no cost |
 | Analytics / Reporting | SQL aggregate queries (service metrics), TF-IDF word weights + cosine similarity in plain Java (recurring-issue grouping), Chart.js (dashboard charts) | SQL handles MTTR / SLA / aging / volume directly; TF-IDF and cosine similarity are standard, citable text-mining techniques that need no extra library and can group by wording, category and time together without choosing a number of clusters in advance |
 
 ## Repository Layout
 
 ```
-/docs          Proposal, report drafts, presentation slides
-/src           Application source
-/data          Sample and seed data (NO real or sensitive data — see note below)
-/notes         Literature notes, meeting notes, design sketches
+/src           Spring Boot application (src/main) and its tests (src/test)
+/paper         LaTeX source of the final paper, plus the compiled main.pdf
+/presentations Slides for the first and final presentations (.pptx)
+/notes         Design notes (currently the database design)
+/sandbox       Scratch space for trying pieces in isolation; not part of the app
 AGENT-LOG.md   Record of AI assistance used on this project
+AGENTS.md      Instructions for AI coding agents working in this repository
+CLAUDE.md      Points Claude Code at AGENTS.md
+Makefile       "make paper" builds paper/main.pdf with latexmk
 ```
 
 ## Running It Locally
 
-*Fill this in as soon as there's something to run. Write it so that a grader who
-has never seen your project can get it running in under ten minutes.*
+**Requirements:** JDK 21 or newer, with `JAVA_HOME` pointing at it. Maven does not
+need to be installed; the Maven wrapper (`mvnw.cmd`, or `./mvnw` on macOS/Linux)
+downloads it. If `JAVA_HOME` is not set, the wrapper uses the first `java` on the
+`PATH`, and if that is a Java 17 JRE the build fails with an error such as
+"has been compiled by a more recent version of the Java Runtime".
 
-```bash
-# setup steps go here
+```powershell
+# Windows PowerShell, from the repository folder.
+# Point JAVA_HOME at your JDK 21+ for this session (adjust the path):
+$env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.x-hotspot"
+& "$env:JAVA_HOME\bin\java" -version   # should report 21 or newer
+
+# Run the tests
+.\mvnw.cmd test
+
+# Start the app with an empty database
+.\mvnw.cmd spring-boot:run
+
+# ...or start it with the synthetic demo data (see Demo Data below)
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--helpdesk.demo-data=true"
 ```
+
+Once it has started, open:
+
+- <http://localhost:8080/tickets>: the ticket list, where you can create tickets
+  and open a ticket to change its status and see its history
+- <http://localhost:8080/dashboard>: the service metrics dashboard
+- <http://localhost:8080/recurring>: the recurring-issue groups
+
+Stop the app with Ctrl+C. Locally it uses an in-memory H2 database, so all tickets
+are lost when it stops.
+
+**Building the paper:** install TeX Live (it provides `pdflatex`, `latexmk` and
+`biber`), then run the command from the Makefile, or `make paper` if `make` is
+installed:
+
+```powershell
+latexmk -cd -pdf -interaction=nonstopmode -halt-on-error paper/main.tex
+```
+
+The result is `paper/main.pdf`. The LaTeX build files it leaves in `paper/` are
+ignored by git.
 
 ## Demo Data
 
@@ -121,6 +161,10 @@ each time.
 
 The course requires this application to be publicly hosted before the end of term,
 not only runnable locally. Target: an Oracle Cloud Free Tier VPS.
+
+**Status: planned, not yet implemented.** The app currently runs locally only, with
+an in-memory H2 database. It has not been deployed, and PostgreSQL has not been set
+up.
 
 *Fill in the public URL and deployment steps once it is live.*
 
